@@ -254,6 +254,15 @@ semantic version.
 
 ### Fixed
 
+- **No more running silently on another module's older DLL.** When OmadaWeb.PS or OmadaSql.PS had
+  already loaded an older WebView2 or ScriptDom into the PowerShell session, loading this module's
+  newer copy returned the older one without an error (or failed with "Assembly with same name is
+  already loaded", which was ignored). The module now checks what is loaded first, with the same
+  Load / Reuse / Conflict rule OmadaWeb.PS uses: a same-or-newer copy is reused, an older one stops
+  the start with a message that names the file and asks for a new PowerShell session. For ScriptDom,
+  whose assembly version is the same in every 180.x package, the file version decides; a conflict
+  there switches syntax validation off and the log warning now says why.
+
 - A warning or error dialog no longer adds "OK" to the output of the function that logged it. Every
   function that logged a warning and then returned nothing returned "OK" instead - the query manager's
   "Select a query first" was followed by its action running without a query ("Cannot bind argument to

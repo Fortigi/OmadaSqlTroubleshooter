@@ -63,6 +63,11 @@
             Loader         = 'AddReflectionAssembly'
             Files          = @(
                 'src/Lib/Functions/Private/Add-ReflectionAssembly.ps1'
+                'src/Lib/Functions/Private/Test-AssemblyAlreadyLoaded.ps1'
+                'src/Lib/Functions/Private/Resolve-AssemblyLoadAction.ps1'
+                'src/Lib/Functions/Private/Get-AssemblyFileName.ps1'
+                'src/Lib/Functions/Private/Get-LoadedAssembly.ps1'
+                'src/Lib/Functions/Private/Get-AssemblyFileVersion.ps1'
             )
         }
         @{
@@ -86,6 +91,11 @@
             Loader         = 'AddReflectionAssembly'
             Files          = @(
                 'src/Lib/Functions/Private/Add-ReflectionAssembly.ps1'
+                'src/Lib/Functions/Private/Test-AssemblyAlreadyLoaded.ps1'
+                'src/Lib/Functions/Private/Resolve-AssemblyLoadAction.ps1'
+                'src/Lib/Functions/Private/Get-AssemblyFileName.ps1'
+                'src/Lib/Functions/Private/Get-LoadedAssembly.ps1'
+                'src/Lib/Functions/Private/Get-AssemblyFileVersion.ps1'
             )
         }
         @{
