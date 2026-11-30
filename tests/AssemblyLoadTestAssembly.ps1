@@ -40,11 +40,17 @@ namespace $($Name -replace '[^A-Za-z0-9_]', '_') { public static class Marker { 
     $Options = [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary)
     $Compilation = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create($Name, [Microsoft.CodeAnalysis.SyntaxTree[]]@($Tree), [Microsoft.CodeAnalysis.MetadataReference[]]@($Reference), $Options)
 
+    # The Win32 version resource has to be emitted explicitly: csc adds it by default, the API does
+    # not. On Windows FileVersionInfo reads the file version from that resource only (on Linux it
+    # falls back to the AssemblyFileVersion attribute), so without it Windows sees no file version at
+    # all. The real WebView2 and ScriptDom assemblies all carry one.
     $Stream = [System.IO.File]::Create($Path)
+    $Resource = $Compilation.CreateDefaultWin32Resources($true, $true, $null, $null)
     try {
-        $Result = $Compilation.Emit($Stream)
+        $Result = $Compilation.Emit($Stream, $null, $null, $Resource)
     }
     finally {
+        $Resource.Dispose()
         $Stream.Dispose()
     }
     if (-not $Result.Success) {
