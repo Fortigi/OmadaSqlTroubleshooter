@@ -13,6 +13,10 @@ Describe 'Resolve-AssemblyLoadAction' -Tag 'Unit' {
         Resolve-AssemblyLoadAction -RequestedVersion '1.0.2000.0' -LoadedVersion $null | Should -Be 'Load'
     }
 
+    It 'Should load when the loaded version is not passed at all' {
+        Resolve-AssemblyLoadAction -RequestedVersion '1.0.2000.0' | Should -Be 'Load'
+    }
+
     It 'Should load when nothing is loaded, whatever the file versions say' {
         Resolve-AssemblyLoadAction -RequestedVersion '1.0.2000.0' -LoadedVersion $null -RequestedFileVersion '1.0.2000.0' -LoadedFileVersion '9.0.0.0' | Should -Be 'Load'
     }

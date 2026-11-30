@@ -13,6 +13,10 @@ Describe 'Get-ScriptDomUnavailableMessage' -Tag 'Unit' {
         Get-ScriptDomUnavailableMessage -Reason $Reason | Should -BeExactly $Script:Base
     }
 
+    It 'Should return the plain warning when no reason is passed at all' {
+        Get-ScriptDomUnavailableMessage | Should -BeExactly $Script:Base
+    }
+
     It 'Should append the reason, trimmed, so the log says which module loaded the older parser' {
         Get-ScriptDomUnavailableMessage -Reason "  'Microsoft.SqlServer.TransactSql.ScriptDom' is already loaded from 'C:\x\OmadaSql.PS'.`r`n" |
             Should -BeExactly ("{0} Reason: 'Microsoft.SqlServer.TransactSql.ScriptDom' is already loaded from 'C:\x\OmadaSql.PS'." -f $Script:Base)
