@@ -12,6 +12,12 @@ semantic version.
 
 ### Changed
 
+- **ScriptDom moved to 180.140.0**, the version OmadaSql.PS bundles. Both modules can be loaded into
+  one PowerShell session, where .NET keeps a single copy of the parser: ScriptDom carries assembly
+  version 18.0.0.0 in every 180.x package, so whichever module loaded first decided, without an error,
+  which parser the other one ran on. The pin stamp makes an existing 180.117.0 download be replaced on
+  the next start.
+
 - The query manager's buttons that act on a query are greyed out until one query is selected.
 - Creating a query in the query manager asks where to open it: in this tab, in a new tab, or not.
 - The history window opens on the Diff View; its tabs are Diff View, New Value, Old Value, Details.
@@ -87,6 +93,14 @@ semantic version.
   ignored. Redaction is unchanged: the file stays behind the same single gate as the window.
 
 ### Added
+
+- **Shared dependency alignment check** (`.github/workflows/shared-dependency-alignment.yml`, daily and
+  on demand). It compares the dependency locks of this repository, OmadaWeb.PS and OmadaSql.PS and
+  fails when a package they share is pinned at different versions. It then replays every load order
+  of each shared assembly in a fresh `pwsh` with each module's own loader code, and fails when a
+  module ends up running on a file it did not pin. A scheduled failure opens or updates a tracking
+  issue. Run it locally with `./build/Invoke-SharedDependencyAlignment.ps1 -OmadaWebPSRoot <path>
+  -OmadaSqlPSRoot <path>`.
 
 - **Restore** a deleted query from the query manager, and a **Show** selector there: queries excluding
   deleted (the default), deleted only, or all. The list is read with deleted queries included
