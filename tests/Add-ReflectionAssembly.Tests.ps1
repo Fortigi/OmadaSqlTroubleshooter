@@ -14,16 +14,25 @@ BeforeAll {
     }
     . (Join-Path $PSScriptRoot -ChildPath 'AssemblyLoadTestAssembly.ps1')
 
+    # Not TestDrive: the assemblies loaded below stay locked on Windows until the process exits, and
+    # Pester would fail the whole file when it cannot delete them (see Get-TestAssemblyRoot).
+    $Script:AssemblyRoot = Get-TestAssemblyRoot
+
     function Get-LoadedCopy {
         param([string]$Name)
         @([System.AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq $Name })
     }
 }
 
+AfterAll {
+    # Best effort: on Windows the loaded files are still locked here; the next run removes them.
+    Remove-Item -LiteralPath $Script:AssemblyRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Describe 'Add-ReflectionAssembly -Type LoadFrom' -Tag 'Unit' {
     BeforeEach {
         $Script:Name = New-TestAssemblyName
-        $Script:Root = Join-Path $TestDrive -ChildPath $Script:Name
+        $Script:Root = Join-Path $Script:AssemblyRoot -ChildPath $Script:Name
     }
 
     It 'Should load an assembly nothing else has loaded' {
@@ -78,7 +87,7 @@ Describe 'Add-ReflectionAssembly -Type LoadFrom' -Tag 'Unit' {
     }
 
     It 'Should not swallow a load failure any more' {
-        $Bad = Join-Path $TestDrive -ChildPath ('{0}.dll' -f $Script:Name)
+        $Bad = Join-Path $Script:AssemblyRoot -ChildPath ('{0}-bad.dll' -f $Script:Name)
         Set-Content -LiteralPath $Bad -Value 'not an assembly'
 
         { Add-ReflectionAssembly -Object $Bad } | Should -Throw

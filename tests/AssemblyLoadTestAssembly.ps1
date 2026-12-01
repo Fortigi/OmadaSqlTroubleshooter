@@ -62,3 +62,22 @@ namespace $($Name -replace '[^A-Za-z0-9_]', '_') { public static class Marker { 
 function New-TestAssemblyName {
     'OsqtLoadRule_{0}' -f ([guid]::NewGuid().ToString('N'))
 }
+
+function Get-TestAssemblyRoot {
+    <#
+        A fresh folder for assemblies a test will LOAD, outside Pester's TestDrive.
+
+        Windows keeps a loaded assembly's file locked until the process exits, and an assembly cannot
+        be unloaded from the default load context. Loaded from TestDrive, Pester's cleanup of TestDrive
+        then fails with "Access to the path ... is denied" and marks the whole test file as failed,
+        even though every test in it passed. Folders left behind by earlier runs, whose process has
+        ended and so no longer holds the files, are removed here on a best-effort basis.
+    #>
+    $Base = Join-Path ([System.IO.Path]::GetTempPath()) -ChildPath 'OsqtLoadRuleTests'
+    if (Test-Path -LiteralPath $Base -PathType Container) {
+        Get-ChildItem -LiteralPath $Base -Directory | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $Root = Join-Path $Base -ChildPath ([guid]::NewGuid().ToString('N'))
+    $null = New-Item -Path $Root -ItemType Directory -Force
+    return $Root
+}
