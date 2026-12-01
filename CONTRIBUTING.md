@@ -154,6 +154,32 @@ gh api repos/<owner>/<repo>/git/tags/<sha> --jq '.object.sha'
 
 `<description>` is lowercase, words separated by hyphens or underscores. Branch from `main`.
 
+## Dependencies shared with OmadaWeb.PS and OmadaSql.PS
+
+WebView2 is pinned here and in OmadaWeb.PS; ScriptDom is pinned here and in OmadaSql.PS. All three
+modules can be loaded into one PowerShell session, and .NET holds one copy per assembly name there:
+a module that asks for a newer version than the one already loaded silently gets the older one, and
+for ScriptDom the assembly version does not even change between packages. Load order then decides
+which bits each module runs on.
+
+So a shared package moves in **every** repository that pins it, to the same version:
+
+1. Bump the version in each repository's Dependabot manifest and refresh its lock
+   (`./build/Update-DependencyLock.ps1 -Refresh` here).
+2. Check the three working trees together:
+
+   ```powershell
+   ./build/Invoke-SharedDependencyAlignment.ps1 -OmadaWebPSRoot ../OmadaWeb.PS -OmadaSqlPSRoot ../OmadaSql.PS
+   ```
+
+   It fails on a version mismatch, and replays every load order of every shared assembly with each
+   module's own loader to show which module would run on which file.
+
+The same check runs daily against the `main` branch of all three repositories
+(`.github/workflows/shared-dependency-alignment.yml`) and opens a tracking issue when they drift
+apart. Which packages count as shared is derived from the three lock files; how each module loads
+them is in `build/SharedDependencies.psd1`.
+
 ## UI changes
 
 Colours, fonts and the shared styles live in `src/Lib/ui/Theme.xaml`, which is merged into every
