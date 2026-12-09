@@ -1,0 +1,153 @@
+name: Shared Dependency Alignment
+
+# OmadaSqlTroubleshooter, OmadaWeb.PS and OmadaSql.PS each pin their own copy of some NuGet
+# packages (WebView2, ScriptDom) and all three can be loaded into one PowerShell session. .NET then
+# keeps one copy per assembly name, chosen by load order, and hands the other module that copy
+# without an error. This lane checks the main branch of all three repositories together: every
+# shared package pinned at one version, and every load order replayed with each module's own loader
+# code. See build/SharedDependencies.psd1 and build/Invoke-SharedDependencyAlignment.ps1.
+#
+# Scheduled rather than part of PR validation on purpose: it reads two OTHER repositories, so its
+# result can change without a commit here. A pull request should not turn red because a sibling
+# merged a bump; that drift is what the scheduled run and its tracking issue are for.
+on:
+  schedule:
+    # 04:23 UTC - after the 01:17 nightly build and the 03:41 E2E lane.
+    - cron: '23 4 * * *'
+  workflow_dispatch: {}
+  # A change to the check itself, its policy or a pin it compares is worth one run before merge.
+  pull_request:
+    paths:
+      - 'build/SharedDependencies.psd1'
+      - 'build/SharedDependencyAlignment.ps1'
+      - 'build/Invoke-SharedDependencyAlignment.ps1'
+      - 'build/Invoke-SharedAssemblyLoadScenario.ps1'
+      - 'src/DependencyLock.psd1'
+      - '.github/workflows/shared-dependency-alignment.yml'
+
+permissions: {}
+
+jobs:
+  alignment:
+    name: Shared dependencies aligned across modules
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Harden the runner (audit all outgoing network calls)
+        uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: OmadaSqlTroubleshooter
+          persist-credentials: false
+
+      # Both are public. Checked out without credentials and only ever read: their lock files are
+      # parsed as data, and their loader functions are dot-sourced into a throwaway child process
+      # that downloads nothing but the hash-verified packages their locks pin from api.nuget.org.
+      - name: Checkout OmadaWeb.PS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fortigi/OmadaWeb.PS
+          ref: main
+          path: OmadaWeb.PS
+          persist-credentials: false
+
+      - name: Checkout OmadaSql.PS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fortigi/OmadaSql.PS
+          ref: main
+          path: OmadaSql.PS
+          persist-credentials: false
+
+      - name: Check pins and replay every load order
+        run: ./OmadaSqlTroubleshooter/build/Invoke-SharedDependencyAlignment.ps1 -OmadaWebPSRoot ./OmadaWeb.PS -OmadaSqlPSRoot ./OmadaSql.PS
+
+  report-failure:
+    name: Report a failed scheduled run
+    needs: alignment
+    # Only the scheduled lane files an issue. A failed manual or pull request run is already in
+    # front of whoever started it.
+    if: always() && needs.alignment.result == 'failure' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+
+    permissions:
+      issues: write
+
+    steps:
+      - name: Harden the runner (audit all outgoing network calls)
+        uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
+        with:
+          egress-policy: audit
+
+      - name: Open or update the tracking issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const title = 'Shared dependencies are not aligned with OmadaWeb.PS / OmadaSql.PS';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              `The scheduled alignment check failed on \`${context.sha.substring(0, 7)}\`.`,
+              '',
+              `Run: ${runUrl} - the job summary lists every pin and every load order.`,
+              '',
+              'Usually one repository moved a shared package (a Dependabot bump of WebView2 or',
+              'ScriptDom) and the others have not followed yet. Until they do, whichever module',
+              'loads first decides which copy the other one runs on, without an error. Bring the',
+              'version in every repository to the same value; reproduce locally with',
+              '`./build/Invoke-SharedDependencyAlignment.ps1 -OmadaWebPSRoot <path> -OmadaSqlPSRoot <path>`.'
+            ].join('\n');
+
+            // Matched on the title alone, paginated - see e2e.yml for why.
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+            const open = existing.find(issue => issue.title === title && !issue.pull_request);
+
+            if (open) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: open.number,
+                body
+              });
+              return;
+            }
+
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'dependencies'
+              });
+            } catch (error) {
+              if (error.status !== 404) { throw error; }
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'dependencies',
+                color: '0366d6',
+                description: 'Pull requests that update a dependency file'
+              });
+            }
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels: ['dependencies']
+            });

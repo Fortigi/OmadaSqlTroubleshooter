@@ -166,6 +166,10 @@ Task Test -Depends Analyze {
             # Gallery publish waits for the draft to be published. Neither is a <Name>.ps1 the mapping
             # below could associate with this suite.
             'ReleaseWorkflow.Tests.ps1'
+            # Guards build\SharedDependencies.psd1 against src\DependencyLock.psd1 and the loader
+            # files it names - a pin bump or a renamed loader is not a <Name>.ps1 the mapping below
+            # could associate with this suite.
+            'SharedDependencyAlignment.Tests.ps1'
         )
 
         if ($ChangedFiles.Count -gt 0) {

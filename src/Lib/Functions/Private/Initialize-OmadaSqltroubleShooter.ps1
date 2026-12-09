@@ -104,6 +104,7 @@ function Initialize-OmadaSqlTroubleShooter {
         # from that point the application behaves precisely as it did before the feature existed.
         # Nothing below the flag is reached when it is $false.
         $Script:SqlSyntaxValidationAvailable = $false
+        $ScriptDomLoadError = $null
         try {
             if (Install-ScriptDom) {
                 Add-ReflectionAssembly -Object $Script:ScriptDomPath
@@ -112,6 +113,9 @@ function Initialize-OmadaSqlTroubleShooter {
         }
         catch {
             $Script:SqlSyntaxValidationAvailable = $false
+            # Kept for the warning below. Most useful when another module (OmadaSql.PS) already
+            # loaded an older ScriptDom into this session: Add-ReflectionAssembly names it.
+            $ScriptDomLoadError = $_.Exception.Message
         }
 
         if ($Script:SqlSyntaxValidationAvailable) {
@@ -120,7 +124,7 @@ function Initialize-OmadaSqlTroubleShooter {
         else {
             # -SkipDialog: a message box on startup for an optional convenience would be worse than
             # the missing convenience. One line in the log, and on with it.
-            "The T-SQL parser could not be installed or loaded, so client-side syntax validation is switched off for this session. Everything else works as usual." | Write-LogOutput -LogType WARNING -SkipDialog
+            Get-ScriptDomUnavailableMessage -Reason $ScriptDomLoadError | Write-LogOutput -LogType WARNING -SkipDialog
         }
 
         # Custom panel that hosts the session tabs in a SINGLE row: instead of wrapping onto a new
